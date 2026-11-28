@@ -1,0 +1,16 @@
+{
+  "deliveryFee": 15000,
+  "freeDeliveryFrom": 150000,
+  "promoCodes": { "CHIMBOY10": 10, "CHIMBOY15": 15, "SUMMER20": 20 },
+  "products": {
+    "1": { "price": 9400 },
+    "2": { "price": 5700 },
+    "4": { "price": 18000 },
+    "5": { "price": 5200 },
+    "6": { "price": 19000 },
+    "11": { "price": 27000, "oldPrice": 32000 },
+    "17": { "price": 59000, "oldPrice": 75000 },
+    "19": { "price": 16500 },
+    "20": { "price": 10000 }
+  }
+}
