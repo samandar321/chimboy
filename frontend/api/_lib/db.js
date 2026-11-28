@@ -8,12 +8,16 @@ const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TO
 
 export const dbReady = () => Boolean(URL_ && TOKEN);
 
+// Baza boshqa loyiha (maktab-22) bilan umumiy — barcha kalitlar "chimboy:" bilan boshlanadi.
+const PREFIX = 'chimboy:';
+const withPrefix = ([c, key, ...rest]) => (key === undefined ? [c] : [c, `${PREFIX}${key}`, ...rest]);
+
 /** Bitta buyruq: await redis('SET', 'key', 'value') */
 export async function redis(...cmd) {
   const res = await fetch(URL_, {
     method: 'POST',
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmd.map(String)),
+    body: JSON.stringify(withPrefix(cmd).map(String)),
   });
   const data = await res.json();
   if (data.error) throw new Error(`Redis: ${data.error}`);
@@ -26,7 +30,7 @@ export async function pipeline(cmds) {
   const res = await fetch(`${URL_}/pipeline`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmds.map((c) => c.map(String))),
+    body: JSON.stringify(cmds.map((c) => withPrefix(c).map(String))),
   });
   const data = await res.json();
   return data.map((r) => r.result);
