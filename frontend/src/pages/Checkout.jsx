@@ -16,7 +16,7 @@ import {
   isExpiry,
   isCvv,
 } from '../utils/helpers';
-import { createOrder } from '../services/orderService';
+import { createOrder, saveOrderToHistory } from '../services/orderService';
 
 const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Namangan', 'Andijon', "Farg'ona", 'Nukus', 'Termiz'];
 
@@ -77,8 +77,9 @@ export default function Checkout() {
     }
     const num = generateOrderNumber();
     setSubmitting(true);
+    let saved;
     try {
-      await createOrder({
+      saved = await createOrder({
         orderNumber: num,
         delivery,
         payment, // card details are never sent
@@ -97,8 +98,16 @@ export default function Checkout() {
       setSubmitting(false);
       return;
     }
+    const finalNumber = saved?.orderNumber || num;
+    saveOrderToHistory({
+      id: finalNumber,
+      date: new Date().toISOString().slice(0, 10),
+      items: items.reduce((n, i) => n + i.quantity, 0),
+      total: total(),
+      status: 'processing',
+    });
     setSubmitting(false);
-    setOrderNumber(num);
+    setOrderNumber(finalNumber);
     setTimeout(() => {
       clearCart();
     }, 300);

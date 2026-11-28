@@ -88,7 +88,9 @@
     "yourName": "Ваше имя",
     "yourRating": "Ваша оценка",
     "yourComment": "Ваш отзыв",
-    "reviewSubmitted": "Спасибо за ваш отзыв!"
+    "reviewSubmitted": "Спасибо за ваш отзыв!",
+    "reviewPending": "Спасибо! Отзыв появится после проверки",
+    "reviewFailed": "Не удалось отправить отзыв. Попробуйте ещё раз"
   },
   "promotions": {
     "title": "🔥 Текущие акции",
@@ -156,6 +158,7 @@
   "profile": {
     "dashboard": "Панель управления",
     "orders": "Заказы",
+    "noOrders": "Заказов пока нет",
     "wishlist": "Избранное",
     "settings": "Настройки",
     "welcome": "Добро пожаловать",

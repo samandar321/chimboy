@@ -94,9 +94,36 @@ export const getCategories = async () => {
   return categories;
 };
 
+// Tasdiqlangan haqiqiy sharhlar (serverdan) + namunaviy sharhlar
 export const getReviewsByProduct = async (productId) => {
-  await delay(500);
-  return reviews.filter((r) => r.productId === Number(productId));
+  const local = reviews.filter((r) => r.productId === Number(productId));
+  try {
+    const res = await fetch(`/api/reviews?productId=${Number(productId)}`);
+    if (!res.ok) return local;
+    const data = await res.json();
+    const remote = data.reviews.map((r) => ({
+      id: `s${r.id}`,
+      productId: r.productId,
+      userName: r.name,
+      rating: r.rating,
+      comment: r.comment,
+      date: r.date,
+    }));
+    return [...remote, ...local];
+  } catch {
+    return local;
+  }
+};
+
+// Sharh moderatsiyaga yuboriladi (Telegram botda tasdiqlanadi)
+export const submitReview = async ({ productId, productName, name, rating, comment }) => {
+  const res = await fetch('/api/reviews', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ productId, productName, name, rating, comment, source: 'web' }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
 };
 
 export const getProductsByIds = async (ids = []) => {

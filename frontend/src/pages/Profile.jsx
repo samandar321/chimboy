@@ -213,6 +213,9 @@ export default function Profile() {
                         ))}
                       </tbody>
                     </table>
+                    {!loading && orders.length === 0 && (
+                      <p className="py-6 text-center text-sm text-muted">{t('profile.noOrders')}</p>
+                    )}
                   </div>
                 </div>
               )}

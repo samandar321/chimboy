@@ -1,5 +1,6 @@
 import { delay } from '../utils/helpers';
-import { mockOrders, pointsHistory } from './mockData';
+import { pointsHistory } from './mockData';
+import { getOrderHistory, getOrderStatuses } from './orderService';
 
 const MOCK_PASSWORD = 'chimboy123';
 
@@ -28,9 +29,11 @@ export const register = async ({ firstName, lastName, email, phone }) => {
   };
 };
 
+// Haqiqiy buyurtmalar: shu brauzerdagi ro'yxat + serverdagi joriy holati
 export const getOrders = async () => {
-  await delay(600);
-  return mockOrders;
+  const history = getOrderHistory();
+  const statuses = await getOrderStatuses(history.map((o) => o.id));
+  return history.map((o) => ({ ...o, status: statuses[o.id] || o.status || 'processing' }));
 };
 
 export const getPointsHistory = async () => {

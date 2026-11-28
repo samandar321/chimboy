@@ -1,72 +1,20 @@
 /* eslint-env node */
-// Vercel serverless function: POST /api/order
-// Sends a new-order notification to Telegram. The bot token never reaches the browser.
-// Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+// POST /api/order — sayt va mobil ilova buyurtmalari shu yerga keladi.
+// Buyurtma bazaga yoziladi va Telegram botga holat tugmalari bilan yuboriladi.
+// Baza ulanmagan bo'lsa ham ishlaydi (faqat botga xabar, tugmasiz).
+// Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, KV_REST_API_URL, KV_REST_API_TOKEN
+import { dbReady, redis, setJson } from './_lib/db.js';
+import { readBody, send, tg, tgConfigured } from './_lib/http.js';
+import { buildMessage, orderKeyboard } from './_lib/orders.js';
 
-const PAYMENT_LABELS = {
-  cash: 'Naqd (yetkazib berishda)',
-  card: 'Uzcard / Humo',
-  payme: 'Payme',
-  click: 'Click',
-};
+export { buildMessage };
 
-const TIME_LABELS = {
-  morning: '9:00 - 12:00',
-  afternoon: '12:00 - 17:00',
-  evening: '17:00 - 21:00',
-};
-
-const esc = (v) =>
-  String(v ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .slice(0, 300);
-
-const money = (n) => `${String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
-
-const send = (res, status, data) => {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(data));
-};
-
-async function readBody(req) {
-  if (req.body && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') return JSON.parse(req.body);
-  let raw = '';
-  for await (const chunk of req) raw += chunk;
-  return raw ? JSON.parse(raw) : {};
-}
-
-export function buildMessage(o) {
-  const d = o.delivery || {};
-  const items = Array.isArray(o.items) ? o.items.slice(0, 50) : [];
-  const lines = [
-    `🛒 <b>Yangi buyurtma #${esc(o.orderNumber)}</b>`,
-    '',
-    `👤 ${esc(d.firstName)} ${esc(d.lastName)}`,
-    `📞 +998 ${esc(d.phone)}`,
-    `📍 ${esc(d.city)}, ${esc(d.address)}`,
-    `🕒 ${esc(TIME_LABELS[d.timeSlot] || d.timeSlot)}`,
-    `💳 ${esc(PAYMENT_LABELS[o.payment] || o.payment)}`,
-    '',
-    ...items.map((i) => `• ${esc(i.name)} × ${Number(i.quantity) || 0} — ${money(i.price * i.quantity)}`),
-    '',
-    `Mahsulotlar: ${money(o.subtotal)}`,
-    `Yetkazib berish: ${Number(o.deliveryFee) === 0 ? 'bepul' : money(o.deliveryFee)}`,
-  ];
-  if (Number(o.discount) > 0) lines.push(`Chegirma: −${money(o.discount)}`);
-  lines.push(`💰 <b>Jami: ${money(o.total)}</b>`);
-  return lines.join('\n');
-}
+const randomNumber = () => `CH-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
 
 export default async function handler(req, res) {
+  if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return send(res, 500, { error: 'Telegram is not configured' });
+  if (!tgConfigured()) return send(res, 500, { error: 'Telegram is not configured' });
 
   let order;
   try {
@@ -78,20 +26,36 @@ export default async function handler(req, res) {
     return send(res, 400, { error: 'Invalid order' });
   }
 
+  const useDb = dbReady();
   try {
-    const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: buildMessage(order), parse_mode: 'HTML' }),
-    });
-    const data = await tg.json();
-    if (!data.ok) {
-      console.error('Telegram error:', data.description);
-      return send(res, 502, { error: 'Telegram rejected the message' });
+    if (useDb) {
+      // Raqam band bo'lsa — yangisini beramiz (bir xil raqamli ikki buyurtma bo'lmasin)
+      let number = String(order.orderNumber).slice(0, 40);
+      for (let i = 0; i < 5; i++) {
+        if (await redis('SET', `ordlock:${number}`, '1', 'NX')) break;
+        number = randomNumber();
+      }
+      order.orderNumber = number;
+      order.status = 'new';
+      order.createdAt = new Date().toISOString();
+      order.updatedAt = order.createdAt;
     }
-    return send(res, 200, { ok: true });
+
+    const msg = await tg('sendMessage', {
+      chat_id: process.env.TELEGRAM_CHAT_ID,
+      text: buildMessage(order),
+      parse_mode: 'HTML',
+      ...(useDb ? { reply_markup: orderKeyboard(order.orderNumber, 'new') } : {}),
+    });
+
+    if (useDb) {
+      order.tgMessageId = msg.message_id;
+      await setJson(`order:${order.orderNumber}`, order);
+      await redis('ZADD', 'orders', Date.now(), order.orderNumber);
+    }
+    return send(res, 200, { ok: true, orderNumber: order.orderNumber, status: order.status || 'new' });
   } catch (e) {
-    console.error('Telegram request failed:', e);
-    return send(res, 502, { error: 'Telegram unreachable' });
+    console.error('Order failed:', e);
+    return send(res, 502, { error: 'Order could not be delivered' });
   }
 }

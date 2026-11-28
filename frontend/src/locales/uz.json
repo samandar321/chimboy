@@ -88,7 +88,9 @@
     "yourName": "Ismingiz",
     "yourRating": "Bahoyingiz",
     "yourComment": "Sharhingiz",
-    "reviewSubmitted": "Sharhingiz uchun rahmat!"
+    "reviewSubmitted": "Sharhingiz uchun rahmat!",
+    "reviewPending": "Rahmat! Sharhingiz tekshiruvdan so'ng chiqadi",
+    "reviewFailed": "Sharhni yuborib bo'lmadi. Qayta urinib ko'ring"
   },
   "promotions": {
     "title": "🔥 Joriy aksiyalar",
@@ -156,6 +158,7 @@
   "profile": {
     "dashboard": "Boshqaruv paneli",
     "orders": "Buyurtmalar",
+    "noOrders": "Hali buyurtmalar yo'q",
     "wishlist": "Sevimlilar",
     "settings": "Sozlamalar",
     "welcome": "Xush kelibsiz",

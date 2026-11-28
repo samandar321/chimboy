@@ -13,7 +13,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
 import ProductCard from '../components/ui/ProductCard';
-import { getProductById, getRelatedProducts, getReviewsByProduct } from '../services/productService';
+import { getProductById, getRelatedProducts, getReviewsByProduct, submitReview as sendReview } from '../services/productService';
 import { getPromotions } from '../services/promotionService';
 import { useCartStore } from '../store/cartStore';
 import { useWishlistStore } from '../store/wishlistStore';
@@ -126,22 +126,22 @@ export default function ProductDetail() {
     toast.success(t('misc.addedToCart'));
   };
 
-  const submitReview = (e) => {
+  const submitReview = async (e) => {
     e.preventDefault();
     if (!reviewForm.name || !reviewForm.rating || !reviewForm.comment) return;
-    setReviews((prev) => [
-      {
-        id: Date.now(),
+    try {
+      await sendReview({
         productId: product.id,
-        userName: reviewForm.name,
+        productName: localized(product, 'name', 'uz'),
+        name: reviewForm.name,
         rating: reviewForm.rating,
         comment: reviewForm.comment,
-        date: new Date().toISOString().slice(0, 10),
-      },
-      ...prev,
-    ]);
-    setReviewForm({ name: '', rating: 0, comment: '' });
-    toast.success(t('product.reviewSubmitted'));
+      });
+      setReviewForm({ name: '', rating: 0, comment: '' });
+      toast.success(t('product.reviewPending'));
+    } catch {
+      toast.error(t('product.reviewFailed'));
+    }
   };
 
   const tabs = [
